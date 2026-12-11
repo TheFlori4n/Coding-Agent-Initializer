@@ -54,7 +54,18 @@ export function ProjectForm({ config, onChange, onStackChange }: ProjectFormProp
       </div>
 
       <div>
-        <span className="text-xs font-medium text-slate-400">Target Agents (select 1+)</span>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-400">Target Agents (select 1+)</span>
+          {config.agents.length < AGENTS.length && (
+            <button
+              type="button"
+              onClick={() => onChange({ agents: AGENTS.map((a) => a.id) })}
+              className="text-xs text-emerald-400 hover:underline"
+            >
+              All
+            </button>
+          )}
+        </div>
         <div className="mt-2 grid gap-2">
           {AGENTS.map((agent) => {
             const active = config.agents.includes(agent.id);

@@ -1,9 +1,18 @@
-import { Check, Download, FolderTree, Github, Share2, Sparkles, Terminal } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { DEFAULT_CONFIG, STACK_MAP } from './catalog';
-import type { ProjectConfig, StackId } from './catalog';
+import { Github, Sparkles, Terminal } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_CONFIG,
+  STACK_MAP,
+  fetchSelectedExternalFiles,
+  loadExternalCatalogs,
+  recommendedEccLanguagesForStack,
+} from './catalog';
+import type { GeneratedFile, ProjectConfig, StackId } from './catalog';
+import type { LoadedExternalCatalogs } from './catalog/externalCatalog';
+import { ActionBar } from './components/ActionBar';
 import { CapabilitiesPanel } from './components/CapabilitiesPanel';
 import { ExploreModal } from './components/ExploreModal';
+import { ExternalCatalogSection } from './components/ExternalCatalogSection';
 import { ProjectForm } from './components/ProjectForm';
 import {
   decodeConfigFromSearchParams,
@@ -20,15 +29,50 @@ export default function App() {
       ? decodeConfigFromSearchParams(window.location.search, DEFAULT_CONFIG)
       : DEFAULT_CONFIG,
   );
-  const [showExplore, setShowExplore] = useState(false);
+  const [catalogs, setCatalogs] = useState<LoadedExternalCatalogs>({
+    eccRules: null,
+    mattPocockSkills: null,
+  });
+  const [catalogsLoading, setCatalogsLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState<'explore' | 'generate' | null>(null);
+  const [exploreFiles, setExploreFiles] = useState<GeneratedFile[] | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [sharedCopied, setSharedCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
-  const result = useMemo(() => generateProject(config), [config]);
+  useEffect(() => {
+    loadExternalCatalogs().then((loaded) => {
+      setCatalogs(loaded);
+      setCatalogsLoading(false);
+    });
+  }, []);
+
+  const baseResult = useMemo(() => generateProject(config), [config]);
+
+  const estimatedTotalFiles = useMemo(() => {
+    const targets =
+      (config.agents.includes('claude-code') ? 1 : 0) +
+      (config.agents.includes('codex') || config.agents.includes('agy') ? 1 : 0);
+    let extra = 0;
+    if (catalogs.eccRules) {
+      const langSet = new Set(config.eccRuleLanguages);
+      for (const pack of catalogs.eccRules.languages) {
+        if (langSet.has(pack.id)) extra += pack.fileCount * targets;
+      }
+    }
+    if (catalogs.mattPocockSkills && config.mattPocockInstallMode === 'bundle') {
+      const skillSet = new Set(config.mattPocockSkills);
+      for (const skill of catalogs.mattPocockSkills.skills) {
+        if (skillSet.has(skill.id)) extra += skill.fileCount * targets;
+      }
+    }
+    return baseResult.files.length + extra;
+  }, [baseResult.files.length, catalogs, config]);
 
   const updateConfig = (patch: Partial<ProjectConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
     setDownloaded(false);
+    setFetchError(null);
   };
 
   const handleStackChange = (stack: StackId) => {
@@ -36,12 +80,27 @@ export default function App() {
     const defaultVerify = info.commands.typecheck.startsWith('#')
       ? info.commands.test
       : `${info.commands.typecheck} && ${info.commands.test}`;
-    updateConfig({ stack, verifyCommand: defaultVerify });
+    updateConfig({
+      stack,
+      verifyCommand: defaultVerify,
+      eccRuleLanguages: recommendedEccLanguagesForStack(stack),
+    });
   };
 
-  const handleGenerate = async () => {
-    await downloadProjectZip(config.projectName, result.files);
-    setDownloaded(true);
+  const runWithExternalFiles = async (
+    action: 'explore' | 'generate',
+    task: (files: GeneratedFile[]) => Promise<void> | void,
+  ) => {
+    setBusyAction(action);
+    setFetchError(null);
+    try {
+      const externalFiles = await fetchSelectedExternalFiles(config, catalogs);
+      await task(generateProject(config, externalFiles).files);
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : 'Failed to load selected files');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleShare = async () => {
@@ -68,7 +127,6 @@ export default function App() {
               </p>
             </div>
           </div>
-
           <a
             href={REPO_URL}
             target="_blank"
@@ -83,17 +141,21 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 pb-28">
         <div className="grid gap-5 lg:grid-cols-2">
-          <ProjectForm
-            config={config}
-            onChange={updateConfig}
-            onStackChange={handleStackChange}
-          />
+          <ProjectForm config={config} onChange={updateConfig} onStackChange={handleStackChange} />
           <CapabilitiesPanel config={config} onChange={updateConfig} />
         </div>
 
-        {(downloaded || result.warnings.length > 0) && (
+        <ExternalCatalogSection
+          config={config}
+          catalogs={catalogs}
+          loading={catalogsLoading}
+          onChange={updateConfig}
+        />
+
+        {(downloaded || baseResult.warnings.length > 0 || fetchError) && (
           <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
-            {result.warnings.map((warning) => (
+            {fetchError && <p className="mb-2 text-rose-400">Error: {fetchError}</p>}
+            {baseResult.warnings.map((warning) => (
               <p key={warning} className="mb-2 text-amber-300">
                 Warning: {warning}
               </p>
@@ -105,7 +167,7 @@ export default function App() {
                   Next Steps
                 </div>
                 <ol className="mt-2 list-decimal space-y-1 pl-5 text-slate-300">
-                  {result.nextSteps.map((step) => (
+                  {baseResult.nextSteps.map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ol>
@@ -115,53 +177,22 @@ export default function App() {
         )}
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="text-xs text-slate-400">
-            <span className="font-semibold text-white">{result.files.length}</span> files ready
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleShare}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-500"
-            >
-              {sharedCopied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  Link Copied
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5" />
-                  Share
-                </>
-              )}
-            </button>
+      <ActionBar
+        fileCount={estimatedTotalFiles}
+        sharedCopied={sharedCopied}
+        busyAction={busyAction}
+        onShare={handleShare}
+        onExplore={() => runWithExternalFiles('explore', (files) => setExploreFiles(files))}
+        onGenerate={() =>
+          runWithExternalFiles('generate', async (files) => {
+            await downloadProjectZip(config.projectName, files);
+            setDownloaded(true);
+          })
+        }
+      />
 
-            <button
-              type="button"
-              onClick={() => setShowExplore(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-500"
-            >
-              <FolderTree className="h-3.5 w-3.5" />
-              Explore
-            </button>
-
-            <button
-              type="button"
-              onClick={handleGenerate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Generate ZIP
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      {showExplore && (
-        <ExploreModal files={result.files} onClose={() => setShowExplore(false)} />
+      {exploreFiles && (
+        <ExploreModal files={exploreFiles} onClose={() => setExploreFiles(null)} />
       )}
     </div>
   );

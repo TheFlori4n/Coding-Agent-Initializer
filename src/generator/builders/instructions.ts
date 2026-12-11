@@ -52,10 +52,21 @@ function renderCoreInstructions(config: ProjectConfig): string {
     ...SAFETY_RULES[config.safety].map((rule) => `- ${rule}`),
   ];
 
-  if (skillNames.length > 0 || mcpNames.length > 0) {
+  const allSkills = [...skillNames, ...config.mattPocockSkills];
+
+  if (
+    allSkills.length > 0 ||
+    mcpNames.length > 0 ||
+    config.eccRuleLanguages.length > 0
+  ) {
     lines.push('', '## Installed Capabilities', '');
-    if (skillNames.length > 0) {
-      lines.push(`- **Skills**: ${skillNames.join(', ')}`);
+    if (config.eccRuleLanguages.length > 0) {
+      lines.push(
+        `- **ECC Rules**: ${config.eccRuleLanguages.join(', ')} (see \`.claude/rules/ecc/\` / \`.agents/rules/\`)`,
+      );
+    }
+    if (allSkills.length > 0) {
+      lines.push(`- **Skills**: ${allSkills.join(', ')}`);
     }
     if (mcpNames.length > 0) {
       lines.push(`- **MCP Servers**: ${mcpNames.join(', ')}`);

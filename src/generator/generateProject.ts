@@ -1,12 +1,22 @@
-import type { GeneratedFile, GenerationResult, ProjectConfig } from '../catalog';
+import type {
+  GeneratedFile,
+  GenerationResult,
+  ProjectConfig,
+  ResolvedExternalFile,
+} from '../catalog';
 import { buildAgentConfigFiles } from './builders/agentConfigs';
 import { buildBootstrapFiles } from './builders/bootstrap';
+import { buildExternalAssetFiles } from './builders/externalAssets';
 import { buildInstructionFiles } from './builders/instructions';
 import { buildMcpConfigFiles } from './builders/mcpConfigs';
 
-export function generateProject(config: ProjectConfig): GenerationResult {
+export function generateProject(
+  config: ProjectConfig,
+  externalFiles: ResolvedExternalFile[] = [],
+): GenerationResult {
   const instructionFiles = buildInstructionFiles(config);
   const agentFiles = buildAgentConfigFiles(config);
+  const externalAssetFiles = buildExternalAssetFiles(config, externalFiles);
   const mcpOutput = buildMcpConfigFiles(config);
   const bootstrapOutput = buildBootstrapFiles(config, mcpOutput.secretBearingFiles);
 
@@ -14,6 +24,7 @@ export function generateProject(config: ProjectConfig): GenerationResult {
   for (const file of [
     ...instructionFiles,
     ...agentFiles,
+    ...externalAssetFiles,
     ...mcpOutput.files,
     ...bootstrapOutput.files,
   ]) {
