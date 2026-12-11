@@ -18,3 +18,10 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 *.log
+
+# Agent files
+.agents/
+.claude/
+.mcp.json
+AGENTS.md
+CLAUDE.md
