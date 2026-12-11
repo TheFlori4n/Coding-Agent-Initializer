@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -35,6 +37,9 @@ jobs:
 
       - name: Typecheck & Test
         run: npm run typecheck && npm test
+
+      - name: Sync external ECC rules & mattpocock/skills
+        run: npm run sync:catalog
 
       - name: Build production bundle
         run: npm run build

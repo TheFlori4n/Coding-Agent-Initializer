@@ -8,6 +8,8 @@ Lightweight, 100% client-side initializer for bootstrapping AI coding agent conf
 ## Features
 
 - **Multi-Agent Output**: Generates `AGENTS.md`, `CLAUDE.md` (with `@AGENTS.md` import), `.claude/settings.json`, `.claude/skills/`, `.agents/skills/`, `.mcp.json`, `.codex/config.toml`, and `.agents/plugins/project-mcp/mcp_config.json`.
+- **ECC Rules by Language**: Pick exact language rule packs (`common`, `typescript`, `python`, `golang`, `java`, `web`, etc.) synced from [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code).
+- **Matt Pocock Skills**: Search and pick individual skills from [mattpocock/skills](https://github.com/mattpocock/skills) — either bundled directly into the ZIP (lazy-fetched per selected skill) or installed via `npx skills add`.
 - **Local Tool Bootstrap**: Auto-generates `scripts/setup-agents.ps1` and `scripts/setup-agents.sh` for local-setup MCP tools such as **GitNexus** (`npx gitnexus analyze` & `npx gitnexus setup`).
 - **Safe API Key Handling**: Supports both `Env vars (.env gitignored)` (default) and `Embed directly in MCP file` (auto-adds secret-bearing MCP files to `.gitignore`).
 - **Explore, Share & ZIP**: Preview every generated file in-browser, share preset URLs without leaking secrets, and download a ready-to-extract `.zip`.
@@ -16,6 +18,7 @@ Lightweight, 100% client-side initializer for bootstrapping AI coding agent conf
 
 ```bash
 npm install
+npm run sync:catalog   # pulls ECC language rules & mattpocock/skills into public/external/
 npm run dev
 ```
 

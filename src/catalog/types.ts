@@ -8,7 +8,52 @@ export type McpInstallType = 'remote' | 'local-stdio' | 'local-setup';
 
 export type SecretStorageMode = 'env' | 'embed';
 
+export type ExternalSkillInstallMode = 'bundle' | 'cli';
+
 export type Prerequisite = 'node' | 'git' | 'python';
+
+export interface ExternalFileRef {
+  relativePath: string;
+  assetPath: string;
+}
+
+export interface EccRuleLanguagePack {
+  id: string;
+  name: string;
+  fileCount: number;
+  files: ExternalFileRef[];
+}
+
+export interface EccRulesManifest {
+  sourceRepo: string;
+  repoUrl: string;
+  commit: string;
+  syncedAt: string;
+  languages: EccRuleLanguagePack[];
+}
+
+export interface ExternalSkillItem {
+  id: string;
+  name: string;
+  description: string;
+  fileCount: number;
+  files: ExternalFileRef[];
+}
+
+export interface ExternalSkillsManifest {
+  sourceRepo: string;
+  repoUrl: string;
+  commit: string;
+  syncedAt: string;
+  skills: ExternalSkillItem[];
+}
+
+export interface ResolvedExternalFile {
+  source: 'ecc-rule' | 'mattpocock-skill';
+  groupId: string;
+  relativePath: string;
+  content: string;
+}
 
 export interface AgentDefinition {
   id: AgentId;
@@ -90,6 +135,9 @@ export interface ProjectConfig {
   safety: SafetyProfile;
   verifyCommand: string;
   skills: string[];
+  eccRuleLanguages: string[];
+  mattPocockSkills: string[];
+  mattPocockInstallMode: ExternalSkillInstallMode;
   mcps: string[];
   mcpSecrets: Record<string, string>;
   secretMode: SecretStorageMode;

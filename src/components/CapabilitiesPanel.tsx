@@ -1,7 +1,7 @@
-import { Eye, EyeOff, KeyRound, ShieldAlert } from 'lucide-react';
-import { useState } from 'react';
+import { ShieldAlert } from 'lucide-react';
 import { MCPS, SKILLS } from '../catalog';
 import type { McpInstallType, ProjectConfig } from '../catalog';
+import { McpSecretInputs } from './McpSecretInputs';
 
 interface CapabilitiesPanelProps {
   config: ProjectConfig;
@@ -15,8 +15,6 @@ const BADGE_STYLE: Record<McpInstallType, { label: string; className: string }> 
 };
 
 export function CapabilitiesPanel({ config, onChange }: CapabilitiesPanelProps) {
-  const [visibleKeys, setVisibleKeys] = useState<Record<string, boolean>>({});
-
   const toggleItem = (field: 'skills' | 'mcps', id: string) => {
     const list = config[field];
     const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -34,9 +32,31 @@ export function CapabilitiesPanel({ config, onChange }: CapabilitiesPanelProps) 
   return (
     <section className="space-y-6 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-          2. Skills
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+            2. Skills ({config.skills.length})
+          </h2>
+          <div className="flex items-center gap-2 text-xs">
+            {config.skills.length < SKILLS.length && (
+              <button
+                type="button"
+                onClick={() => onChange({ skills: SKILLS.map((s) => s.id) })}
+                className="text-emerald-400 hover:underline"
+              >
+                All
+              </button>
+            )}
+            {config.skills.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange({ skills: [] })}
+                className="text-slate-400 hover:text-white"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {SKILLS.map((skill) => {
             const active = config.skills.includes(skill.id);
@@ -66,9 +86,31 @@ export function CapabilitiesPanel({ config, onChange }: CapabilitiesPanelProps) 
       </div>
 
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-          3. MCP Servers
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+            3. MCP Servers ({config.mcps.length})
+          </h2>
+          <div className="flex items-center gap-2 text-xs">
+            {config.mcps.length < MCPS.length && (
+              <button
+                type="button"
+                onClick={() => onChange({ mcps: MCPS.map((m) => m.id) })}
+                className="text-emerald-400 hover:underline"
+              >
+                All
+              </button>
+            )}
+            {config.mcps.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange({ mcps: [] })}
+                className="text-slate-400 hover:text-white"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
         <div className="mt-3 space-y-2.5">
           {MCPS.map((mcp) => {
             const active = config.mcps.includes(mcp.id);
@@ -101,51 +143,11 @@ export function CapabilitiesPanel({ config, onChange }: CapabilitiesPanelProps) 
                 </label>
 
                 {active && mcp.envVars.length > 0 && (
-                  <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3 pl-6">
-                    {mcp.envVars.map((envVar) => {
-                      const shown = Boolean(visibleKeys[envVar.name]);
-                      return (
-                        <div key={envVar.name}>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="flex items-center gap-1 text-slate-300">
-                              <KeyRound className="h-3 w-3 text-emerald-400" />
-                              {envVar.label}
-                            </span>
-                            {envVar.helpUrl && (
-                              <a
-                                href={envVar.helpUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-emerald-400 hover:underline"
-                              >
-                                Get key
-                              </a>
-                            )}
-                          </div>
-                          <div className="mt-1 flex gap-1.5">
-                            <input
-                              type={shown ? 'text' : 'password'}
-                              value={config.mcpSecrets[envVar.name] ?? ''}
-                              onChange={(e) => setSecret(envVar.name, e.target.value)}
-                              placeholder={envVar.placeholder}
-                              autoComplete="off"
-                              className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setVisibleKeys((prev) => ({ ...prev, [envVar.name]: !shown }))
-                              }
-                              aria-label="Toggle key visibility"
-                              className="rounded border border-slate-700 px-2 text-slate-400 hover:text-white"
-                            >
-                              {shown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <McpSecretInputs
+                    envVars={mcp.envVars}
+                    secrets={config.mcpSecrets}
+                    onSecretChange={setSecret}
+                  />
                 )}
               </div>
             );
